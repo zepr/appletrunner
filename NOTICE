@@ -1,0 +1,57 @@
+AppletRunner
+Copyright 2026 Glenn Sanson
+
+This product is licensed under the Apache License, Version 2.0.
+See the LICENSE file for the full license text.
+
+================================================================================
+Third-Party Notices
+================================================================================
+
+This product includes software developed by third parties. See
+THIRD-PARTY-LICENSES.txt for the full text of third-party licenses.
+
+--------------------------------------------------------------------------------
+Apache Log4j API (org.apache.logging.log4j:log4j-api:2.25.3)
+--------------------------------------------------------------------------------
+Apache Log4j API
+Copyright 1999-2025 The Apache Software Foundation
+
+This product includes software developed at
+The Apache Software Foundation (http://www.apache.org/).
+
+--------------------------------------------------------------------------------
+Apache Log4j Core (org.apache.logging.log4j:log4j-core:2.25.3)
+--------------------------------------------------------------------------------
+Apache Log4j Core
+Copyright 1999-2012 Apache Software Foundation
+
+This product includes software developed at
+The Apache Software Foundation (http://www.apache.org/).
+
+ResolverUtil.java
+Copyright 2005-2006 Tim Fennell
+
+--------------------------------------------------------------------------------
+SLF4J 2 Provider for Log4j API (org.apache.logging.log4j:log4j-slf4j2-impl:2.25.3)
+--------------------------------------------------------------------------------
+SLF4J 2 Provider for Log4j API
+Copyright 1999-2025 The Apache Software Foundation
+
+This product includes software developed at
+The Apache Software Foundation (http://www.apache.org/).
+
+--------------------------------------------------------------------------------
+OW2 ASM (org.ow2.asm:asm, asm-commons, asm-tree:9.9.1)
+--------------------------------------------------------------------------------
+ASM: a very small and fast Java bytecode manipulation framework
+Copyright (c) 2000-2011 INRIA, France Telecom
+All rights reserved.
+Licensed under the BSD 3-Clause License (see THIRD-PARTY-LICENSES.txt).
+
+--------------------------------------------------------------------------------
+SLF4J API (org.slf4j:slf4j-api:2.0.16)
+--------------------------------------------------------------------------------
+Copyright (c) 2004-2022 QOS.ch Sarl (Switzerland)
+All rights reserved.
+Licensed under the MIT License (see THIRD-PARTY-LICENSES.txt).
