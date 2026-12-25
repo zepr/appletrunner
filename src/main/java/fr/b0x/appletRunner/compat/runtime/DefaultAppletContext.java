@@ -47,11 +47,23 @@ public class DefaultAppletContext implements CompatAppletContext {
     private final Map<URL, Image> imageCache = new ConcurrentHashMap<>();
     private final Consumer<String> statusConsumer;
     private final BiConsumer<URL, String> showDocumentHandler;
+    private final ClassLoader resourceLoader;
+    private final URL codeBase;
 
     public DefaultAppletContext(Consumer<String> statusConsumer, BiConsumer<URL, String> showDocumentHandler) {
+        this(statusConsumer, showDocumentHandler, null, null);
+    }
+
+    public DefaultAppletContext(
+            Consumer<String> statusConsumer,
+            BiConsumer<URL, String> showDocumentHandler,
+            ClassLoader resourceLoader,
+            URL codeBase) {
         this.statusConsumer = statusConsumer != null ? statusConsumer : msg -> LOG.info("[Applet status] {}", msg);
         this.showDocumentHandler = showDocumentHandler != null ? showDocumentHandler
                 : (url, target) -> LOG.info("Applet requested showDocument({}, target={})", url, target);
+        this.resourceLoader = resourceLoader;
+        this.codeBase = codeBase;
     }
 
     public void registerApplet(String name, CompatApplet applet) {
@@ -61,7 +73,7 @@ public class DefaultAppletContext implements CompatAppletContext {
 
     @Override
     public CompatAudioClip getAudioClip(URL url) {
-        return new SampledAudioClip(url);
+        return new SampledAudioClip(resolveWithJarFallback(url));
     }
 
     @Override
@@ -70,16 +82,40 @@ public class DefaultAppletContext implements CompatAppletContext {
             return null;
         }
         return imageCache.computeIfAbsent(url, u -> {
+            URL resolved = resolveWithJarFallback(u);
             try {
-                Image img = ImageIO.read(u);
+                Image img = ImageIO.read(resolved);
                 if (img != null) {
                     return img;
                 }
             } catch (Exception e) {
-                LOG.debug("ImageIO fallback to Toolkit for {}: {}", u, e.getMessage());
+                LOG.debug("ImageIO fallback to Toolkit for {}: {}", resolved, e.getMessage());
             }
-            return Toolkit.getDefaultToolkit().createImage(u);
+            return Toolkit.getDefaultToolkit().createImage(resolved);
         });
+    }
+
+    private URL resolveWithJarFallback(URL url) {
+        if (url == null || resourceLoader == null || codeBase == null) {
+            return url;
+        }
+        try {
+            try (InputStream probe = url.openStream()) {
+                return url;
+            }
+        } catch (IOException ignored) {
+            String baseStr = codeBase.toExternalForm();
+            String urlStr = url.toExternalForm();
+            if (urlStr.startsWith(baseStr)) {
+                String relative = urlStr.substring(baseStr.length());
+                URL jarUrl = resourceLoader.getResource(relative);
+                if (jarUrl != null) {
+                    LOG.debug("Resolved resource {} via applet ClassLoader -> {}", url, jarUrl);
+                    return jarUrl;
+                }
+            }
+        }
+        return url;
     }
 
     @Override

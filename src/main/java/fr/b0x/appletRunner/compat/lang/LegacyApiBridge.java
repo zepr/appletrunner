@@ -15,6 +15,7 @@
  */
 package fr.b0x.appletRunner.compat.lang;
 
+import fr.b0x.appletRunner.compat.applet.CompatApplet;
 import fr.b0x.appletRunner.security.SecurityCategory;
 import fr.b0x.appletRunner.security.SecurityGate;
 import org.slf4j.Logger;
@@ -81,5 +82,14 @@ public final class LegacyApiBridge {
     public static void system_setSecurityManager(SecurityManager sm) {
         SecurityGate.check(SecurityCategory.JVM_CONTROL, "System.setSecurityManager", String.valueOf(sm));
         LOG.warn("Ignored System.setSecurityManager(...) (disabled since JDK 24, JEP 486)");
+    }
+
+    /**
+     * Guard injected at the start of overridden {@code paint(Graphics)} and {@code update(Graphics)}
+     * methods so synchronous native peer repaints (e.g. X11 {@code XPanelPeer.setBackground} inside
+     * {@code init()}) cannot execute before {@code init()} finishes.
+     */
+    public static boolean shouldSkipPaint(Object component) {
+        return component instanceof CompatApplet applet && !applet.isReadyForPaint();
     }
 }

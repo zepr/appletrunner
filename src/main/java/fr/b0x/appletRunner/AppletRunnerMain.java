@@ -178,9 +178,21 @@ public final class AppletRunnerMain {
             if (GraphicsEnvironment.isHeadless()) {
                 // In headless execution (e.g. CLI verification with --trust / --notrust), run lifecycle directly
                 LOG.warn("Running in headless mode: Swing window skipped, executing init()/start() directly.");
+                int w = descriptor.width() != null ? descriptor.width() : 800;
+                int h = descriptor.height() != null ? descriptor.height() : 600;
+                var ctx = new fr.b0x.appletRunner.compat.runtime.DefaultAppletContext(
+                        null, null, classLoader, descriptor.codeBase());
+                ctx.registerApplet(descriptor.name(), appletInstance);
+                var stub = new fr.b0x.appletRunner.compat.runtime.DefaultAppletStub(
+                        descriptor.documentBase(), descriptor.codeBase(), descriptor.parameters(), ctx, null);
+                stub.setActive(true);
+                appletInstance.setStub(stub);
+                appletInstance.setPreferredSize(new Dimension(w, h));
+                appletInstance.setSize(w, h);
                 appletInstance.init();
                 appletInstance.start();
                 appletInstance.stop();
+                stub.setActive(false);
                 appletInstance.destroy();
                 classLoader.close();
                 return 0;
@@ -201,7 +213,7 @@ public final class AppletRunnerMain {
                         }
                 );
                 hostFrameRef.set(frame);
-                frame.setVisible(true);
+                // startApplet() initializes the applet before showing the frame to avoid paint-before-init races
                 frame.startApplet();
             });
             return -1; // Swing EDT owns process lifetime

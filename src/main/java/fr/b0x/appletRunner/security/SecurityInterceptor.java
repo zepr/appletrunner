@@ -666,8 +666,21 @@ public final class SecurityInterceptor {
 
     // ==================== Dynamic Class.forName Redirect (JRE 26+ & Legacy APIs) ====================
 
+    private static final StackWalker CALLER_WALKER =
+            StackWalker.getInstance(StackWalker.Option.RETAIN_CLASS_REFERENCE);
+
     public static Class<?> class_forName(String className) throws ClassNotFoundException {
-        return Class.forName(fr.b0x.appletRunner.loader.AppletBytecodeTransformer.remapBinaryClassName(className));
+        String targetName = fr.b0x.appletRunner.loader.AppletBytecodeTransformer.remapBinaryClassName(className);
+        ClassLoader callerLoader = CALLER_WALKER.walk(frames -> frames
+                .map(StackWalker.StackFrame::getDeclaringClass)
+                .filter(cls -> cls != SecurityInterceptor.class)
+                .map(Class::getClassLoader)
+                .findFirst()
+                .orElse(Thread.currentThread().getContextClassLoader()));
+        if (callerLoader == null) {
+            callerLoader = Thread.currentThread().getContextClassLoader();
+        }
+        return Class.forName(targetName, true, callerLoader);
     }
 
     public static Class<?> class_forName(String name, boolean initialize, ClassLoader loader) throws ClassNotFoundException {

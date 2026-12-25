@@ -105,7 +105,9 @@ public final class AppletHostFrame extends JFrame {
 
         DefaultAppletContext context = new DefaultAppletContext(
                 msg -> SwingUtilities.invokeLater(() -> statusLabel.setText(msg)),
-                (url, target) -> handleShowDocument(url, target)
+                (url, target) -> handleShowDocument(url, target),
+                applet.getClass().getClassLoader(),
+                descriptor.codeBase()
         );
         context.registerApplet(descriptor.name(), applet);
 
@@ -117,6 +119,10 @@ public final class AppletHostFrame extends JFrame {
                 (w, h) -> SwingUtilities.invokeLater(() -> resizeViewport(w, h))
         );
         this.applet.setStub(stub);
+        // Prevent premature paint() before init() completes (e.g. offscreen buffers allocated in init())
+        this.applet.setReadyForPaint(false);
+        this.applet.setPreferredSize(new Dimension(width, height));
+        this.applet.setSize(width, height);
 
         // Menu bar
         setJMenuBar(buildMenuBar());
@@ -247,18 +253,54 @@ public final class AppletHostFrame extends JFrame {
     }
 
     public void startApplet() {
+        int width = descriptor.width() != null ? descriptor.width() : 800;
+        int height = descriptor.height() != null ? descriptor.height() : 600;
         try {
+            if (applet.getParent() != viewportPanel) {
+                viewportPanel.removeAll();
+                viewportPanel.add(applet, BorderLayout.CENTER);
+            }
+            applet.setReadyForPaint(false);
+            applet.setPreferredSize(new Dimension(width, height));
+            applet.setSize(width, height);
+            doLayout();
+
             stub.setActive(true);
             LOG.info("Calling applet.init() on {}", descriptor.code());
             applet.init();
+
+            // Only allow painting and display the frame after init() has completed cleanly
+            applet.setReadyForPaint(true);
             validate();
+            if (!isVisible()) {
+                setVisible(true);
+            }
+
             LOG.info("Calling applet.start() on {}", descriptor.code());
             applet.start();
             running = true;
+            applet.repaint();
             Dimension d = viewportPanel.getSize();
             statusLabel.setText(I18n.format("frame.status.running", d.width, d.height));
         } catch (Throwable t) {
             LOG.error("Error starting applet {}", descriptor.code(), t);
+            applet.setReadyForPaint(false);
+            stub.setActive(false);
+            viewportPanel.removeAll();
+            JLabel errLabel = new JLabel(
+                    "<html><div style='text-align:center;color:#B91C1C;padding:16px'><b>"
+                            + I18n.get("frame.error.title") + "</b><br><br>"
+                            + t.getClass().getSimpleName() + ": " + (t.getMessage() != null ? t.getMessage() : "")
+                            + "</div></html>",
+                    JLabel.CENTER
+            );
+            errLabel.setFont(UiTheme.FONT_BODY);
+            viewportPanel.add(errLabel, BorderLayout.CENTER);
+            viewportPanel.revalidate();
+            viewportPanel.repaint();
+            if (!isVisible()) {
+                setVisible(true);
+            }
             JOptionPane.showMessageDialog(
                     this,
                     t.getClass().getSimpleName() + ": " + t.getMessage(),
@@ -278,6 +320,7 @@ public final class AppletHostFrame extends JFrame {
             return;
         }
         running = false;
+        applet.setReadyForPaint(false);
         try {
             LOG.info("Calling applet.stop()");
             applet.stop();

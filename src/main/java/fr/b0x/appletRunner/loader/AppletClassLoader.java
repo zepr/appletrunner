@@ -18,6 +18,7 @@ package fr.b0x.appletRunner.loader;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
@@ -202,6 +203,21 @@ public class AppletClassLoader extends ClassLoader implements AutoCloseable {
             LOG.debug("Could not load '{}' from codeBase {}: {}", resourcePath, codeBase, e.getMessage());
         }
         return null;
+    }
+
+    @Override
+    public InputStream getResourceAsStream(String name) {
+        if (name == null) {
+            return null;
+        }
+        String clean = name.startsWith("/") ? name.substring(1) : name;
+        byte[] bytes = loadRawBytes(clean);
+        if (bytes != null) {
+            // Returning a ByteArrayInputStream ensures legacy idioms like `new byte[is.available()]`
+            // always see the exact full resource length (both for JAR and HTTP codeBase resources).
+            return new ByteArrayInputStream(bytes);
+        }
+        return super.getResourceAsStream(name);
     }
 
     @Override

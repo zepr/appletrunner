@@ -21,11 +21,15 @@ import javax.accessibility.AccessibleContext;
 import javax.accessibility.AccessibleRole;
 import javax.accessibility.AccessibleState;
 import javax.accessibility.AccessibleStateSet;
+import java.awt.AWTEvent;
 import java.awt.Dimension;
-import java.awt.GraphicsEnvironment;
+import java.awt.Graphics;
 import java.awt.HeadlessException;
 import java.awt.Image;
 import java.awt.Panel;
+import java.awt.event.PaintEvent;
+import java.awt.image.BufferedImage;
+import java.awt.image.VolatileImage;
 import java.net.MalformedURLException;
 import java.net.URI;
 import java.net.URL;
@@ -42,9 +46,81 @@ public class CompatApplet extends Panel {
 
     private transient CompatAppletStub stub;
     private AccessibleContext accessibleContext;
+    private transient volatile boolean readyForPaint = true;
 
     public CompatApplet() throws HeadlessException {
         super();
+    }
+
+    /**
+     * Controls whether AWT {@link PaintEvent}s are delivered to this applet.
+     * {@code AppletHostFrame} disables painting until {@link #init()} completes so legacy
+     * applets initializing offscreen buffers in {@code init()} cannot crash in {@code paint()}.
+     */
+    public void setReadyForPaint(boolean ready) {
+        this.readyForPaint = ready;
+    }
+
+    public boolean isReadyForPaint() {
+        return readyForPaint;
+    }
+
+    @Override
+    protected void processEvent(AWTEvent e) {
+        if (!readyForPaint && e instanceof PaintEvent) {
+            return;
+        }
+        super.processEvent(e);
+    }
+
+    @Override
+    public Graphics getGraphics() {
+        Graphics g = super.getGraphics();
+        if (g != null) {
+            return g;
+        }
+        // Classic AWT applets often loop `paint(getGraphics())` in a background thread without null checks
+        // (e.g. while minimized or headless). Keep Swing JApplet semantics untouched.
+        if (!(this instanceof fr.b0x.appletRunner.compat.swing.CompatJApplet)) {
+            int w = fallbackSize(true);
+            int h = fallbackSize(false);
+            return new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB).createGraphics();
+        }
+        return null;
+    }
+
+    @Override
+    public Image createImage(int width, int height) {
+        int w = width > 0 ? width : fallbackSize(true);
+        int h = height > 0 ? height : fallbackSize(false);
+        Image img = super.createImage(w, h);
+        if (img != null) {
+            return img;
+        }
+        return new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+    }
+
+    @Override
+    public VolatileImage createVolatileImage(int width, int height) {
+        int w = width > 0 ? width : fallbackSize(true);
+        int h = height > 0 ? height : fallbackSize(false);
+        return super.createVolatileImage(w, h);
+    }
+
+    private int fallbackSize(boolean horizontal) {
+        Dimension size = getSize();
+        int candidate = horizontal ? size.width : size.height;
+        if (candidate > 0) {
+            return candidate;
+        }
+        Dimension pref = getPreferredSize();
+        if (pref != null) {
+            candidate = horizontal ? pref.width : pref.height;
+            if (candidate > 0) {
+                return candidate;
+            }
+        }
+        return 1;
     }
 
     public final void setStub(CompatAppletStub stub) {

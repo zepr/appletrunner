@@ -18,6 +18,7 @@ package fr.b0x.appletRunner.loader;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassVisitor;
 import org.objectweb.asm.ClassWriter;
+import org.objectweb.asm.Label;
 import org.objectweb.asm.MethodVisitor;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
@@ -340,7 +341,11 @@ public final class AppletBytecodeTransformer {
             if (mv == null) {
                 return null;
             }
-            SecurityMethodVisitor secMv = new SecurityMethodVisitor(access, descriptor, mv);
+            boolean isInstanceMethod = (access & (Opcodes.ACC_STATIC | Opcodes.ACC_ABSTRACT | Opcodes.ACC_NATIVE)) == 0;
+            boolean guardPaintEntry = isInstanceMethod
+                    && "(Ljava/awt/Graphics;)V".equals(descriptor)
+                    && ("paint".equals(name) || "update".equals(name));
+            SecurityMethodVisitor secMv = new SecurityMethodVisitor(access, descriptor, mv, guardPaintEntry);
             if (inlineJsr) {
                 return new JSRInlinerAdapter(secMv, access, name, descriptor, signature, exceptions);
             }
@@ -350,8 +355,29 @@ public final class AppletBytecodeTransformer {
 
     private static final class SecurityMethodVisitor extends LocalVariablesSorter {
 
-        SecurityMethodVisitor(int access, String descriptor, MethodVisitor mv) {
+        private final boolean guardPaintEntry;
+
+        SecurityMethodVisitor(int access, String descriptor, MethodVisitor mv, boolean guardPaintEntry) {
             super(ASM_API, access, descriptor, mv);
+            this.guardPaintEntry = guardPaintEntry;
+        }
+
+        @Override
+        public void visitCode() {
+            super.visitCode();
+            if (guardPaintEntry) {
+                super.visitVarInsn(Opcodes.ALOAD, 0);
+                super.visitMethodInsn(
+                        Opcodes.INVOKESTATIC,
+                        LEGACY_BRIDGE,
+                        "shouldSkipPaint",
+                        "(Ljava/lang/Object;)Z",
+                        false);
+                Label proceed = new Label();
+                super.visitJumpInsn(Opcodes.IFEQ, proceed);
+                super.visitInsn(Opcodes.RETURN);
+                super.visitLabel(proceed);
+            }
         }
 
         @Override
